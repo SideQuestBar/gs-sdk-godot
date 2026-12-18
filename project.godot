@@ -1,0 +1,18 @@
+; The demo and test project of the SideQuest SDK. To use the SDK in your own
+; game, copy the addons/sidequest folder into it.
+
+config_version=5
+
+[application]
+
+config/name="SideQuest SDK demo"
+run/main_scene="res://demo/demo.tscn"
+config/features=PackedStringArray("4.3")
+
+[autoload]
+
+SideQuest="*res://addons/sidequest/sidequest.gd"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/sidequest/plugin.cfg")

@@ -1,0 +1,7 @@
+# The Asset Library and release archives only carry the addon.
+/demo            export-ignore
+/tests           export-ignore
+/project.godot   export-ignore
+/.gitattributes  export-ignore
+/.gitignore      export-ignore
+/CHANGELOG.md    export-ignore

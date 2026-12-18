@@ -1,0 +1,5 @@
+# Godot
+.godot/
+*.translation
+export_presets.cfg
+__pycache__/
