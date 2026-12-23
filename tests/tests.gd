@@ -45,7 +45,7 @@ func _ready() -> void:
 	var page := await SideQuest.get_leaderboard("all", 5)
 	_check("leaderboard", page.ok and page.data.period_key == "all" and page.data.me.score == 1200)
 	_check("snake_case keys", page.ok and page.data.leaderboard.max_score == 1000000)
-	_check("metadata keys are kept", page.ok and page.data.me.metadata.has("car"))
+	_check("metadata keys are kept", page.ok and page.data.me.metadata == {"carColour": "red"})
 	_check("detail", page.ok and page.data.me.detail == "Skyline")
 	_check("entries", page.ok and page.data.entries[0].player_id == "p1" and page.data.entries[0].me)
 
