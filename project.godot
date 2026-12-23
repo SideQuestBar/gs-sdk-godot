@@ -7,7 +7,7 @@ config_version=5
 
 config/name="SideQuest SDK demo"
 run/main_scene="res://demo/demo.tscn"
-config/features=PackedStringArray("4.3")
+config/features=PackedStringArray("4.2")
 
 [autoload]
 

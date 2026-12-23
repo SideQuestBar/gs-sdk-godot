@@ -3,3 +3,6 @@
 *.translation
 export_presets.cfg
 __pycache__/
+# Made by Godot 4.4 and later. Not shipped: a project that has the addon made its
+# own, and would lose the autoload if an update brought others.
+*.uid

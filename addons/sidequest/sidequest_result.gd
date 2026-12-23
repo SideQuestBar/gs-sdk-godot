@@ -10,7 +10,8 @@ var data: Variant = null
 ## What went wrong: the API's code ([code]score_refused[/code],
 ## [code]no_player[/code], [code]not_found[/code], …) or one of the SDK's own:
 ## [code]unavailable[/code] (no token: not on a station),
-## [code]network[/code], [code]timeout[/code], [code]no_leaderboard[/code].
+## [code]network[/code], [code]timeout[/code], [code]bad_response[/code] (an
+## answer that isn't the platform's), [code]no_leaderboard[/code].
 ## Empty on success.
 var error_code := ""
 ## The same in words, for your logs.

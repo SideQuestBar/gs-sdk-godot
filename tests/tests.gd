@@ -78,7 +78,7 @@ func _ready() -> void:
 	var done := await SideQuest.set_achievement_progress(GOAL_ACHIEVEMENT, 100)
 	_check("goal reached", done.ok and done.data.unlocked and done.data.newly_unlocked)
 	_check("signal", unlocked == [PLAIN_ACHIEVEMENT, GOAL_ACHIEVEMENT])
-	_check("no goal", (await SideQuest.set_achievement_progress(PLAIN_ACHIEVEMENT, 3)).ok)
+	_check("known to be unlocked", (await SideQuest.set_achievement_progress(PLAIN_ACHIEVEMENT, 3)).ok)
 	_check("not found", (await SideQuest.unlock_achievement("nope")).error_code == "not_found")
 
 	var list := await SideQuest.get_achievements()
@@ -92,6 +92,14 @@ func _ready() -> void:
 	_check("raw screenshot", raw.ok)
 	var junk := await SideQuest.upload_screenshot(PackedByteArray([1, 2, 3]))
 	_check("not an image", junk.error_code == "not_an_image")
+
+	await _mock()
+	_check("no empty screenshot", (await SideQuest.upload_screenshot(PackedByteArray())).error_code == "not_an_image")
+	_check("no headless screenshot", (await SideQuest.take_screenshot()).error_code == "not_an_image")
+	_check("neither is sent", (await _mock()).is_empty())
+
+	await _test_every_frame(settings)
+	await _test_odd_answers(settings)
 
 	settings["token"] = "wrong"
 	SideQuest.configure(settings)
@@ -108,9 +116,119 @@ func _ready() -> void:
 	_check("format decimals", SideQuest.format_score(3.14159, {"format": "number", "decimals": 2}) == "3.14")
 	_check("format time", SideQuest.format_score(62345, {"format": "time", "decimals": 3}) == "1:02.345")
 	_check("format hours", SideQuest.format_score(3723400, {"format": "time", "decimals": 1}) == "1:02:03.4")
+	# As the website rounds them.
+	var rounded: Array[String] = []
+	for pair in [[2.5, 0], [0.5, 0], [1.005, 2], [-1.5, 0], [0.04, 1], [9.996, 2], [1234567.891, 1], [4503599627370497.0, 0]]:
+		rounded.append(SideQuest.format_score(pair[0], {"decimals": pair[1]}))
+	_check("format rounding", rounded == ["3", "1", "1.01", "-2", "0.0", "10.00", "1,234,567.9", "4,503,599,627,370,497"])
+
+	_test_token()
 
 	print("%d checks, %d failed" % [_checked, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## Calls made every frame, or many at once, are not a request each.
+func _test_every_frame(settings: Dictionary) -> void:
+	var newly: Array[String] = []
+	var on_unlocked := func(id: String, _result: SideQuestResult) -> void: newly.append(id)
+	SideQuest.achievement_unlocked.connect(on_unlocked)
+
+	SideQuest.configure(settings)
+	await _mock({"delay": 0.1})
+	var unlocks: Array[SideQuestResult] = []
+	for i in 30:
+		_collect(unlocks, SideQuest.unlock_achievement.bind(PLAIN_ACHIEVEMENT))
+		await get_tree().process_frame
+	await _until(unlocks, 30)
+	_check("one unlock request", await _mock() == ["POST /achievements/%s/unlock" % PLAIN_ACHIEVEMENT])
+	_check("each call is answered", unlocks.all(func(r: SideQuestResult) -> bool: return r.ok and r.data.unlocked))
+	_check("one new unlock", unlocks.filter(func(r: SideQuestResult) -> bool: return r.data.newly_unlocked).size() == 1)
+
+	SideQuest.configure(settings)
+	await _mock({"delay": 0.05})
+	var steps: Array[SideQuestResult] = []
+	for value in [1, 2, 60, 3, 100, 40]:
+		_collect(steps, SideQuest.set_achievement_progress.bind(GOAL_ACHIEVEMENT, value))
+	await _until(steps, 6)
+	_check("the highest progress goes out", (await _mock()).size() == 2)
+	var progress := steps.map(func(r: SideQuestResult) -> int: return r.data.progress)
+	_check("and answers the others", progress == [1, 100, 100, 100, 100, 100])
+	_check("signalled once", newly == [PLAIN_ACHIEVEMENT, GOAL_ACHIEVEMENT])
+	SideQuest.achievement_unlocked.disconnect(on_unlocked)
+
+	SideQuest.configure(settings)
+	SideQuest.retries = 0
+	await _mock({"delay": 0.05, "fail_next": 1})
+	var failures: Array[SideQuestResult] = []
+	for i in 10:
+		_collect(failures, SideQuest.unlock_achievement.bind(PLAIN_ACHIEVEMENT))
+	await _until(failures, 10)
+	_check("a failure is shared", failures.all(func(r: SideQuestResult) -> bool: return r.error_code == "http_503"))
+	_check("one failed request", (await _mock()).size() == 1)
+	_check("and may pass", (await SideQuest.unlock_achievement(PLAIN_ACHIEVEMENT)).ok)
+
+	SideQuest.configure(settings)
+	await _mock()
+	for i in 3:
+		_check("refused %d" % i, (await SideQuest.unlock_achievement("nope")).error_code == "not_found")
+	_check("not asked again", (await _mock()).size() == 1)
+	_check("no goal", (await SideQuest.set_achievement_progress(PLAIN_ACHIEVEMENT, 3)).error_code == "no_goal")
+	_check("an unlock is another matter", (await SideQuest.unlock_achievement(PLAIN_ACHIEVEMENT)).ok)
+
+	# A test token behaves like a station's, but stores nothing.
+	SideQuest.configure(settings)
+	await _mock({"stored": false})
+	var first := await SideQuest.unlock_achievement(PLAIN_ACHIEVEMENT)
+	_check("test token", first.ok and not first.data.stored and first.data.newly_unlocked)
+	var again := await SideQuest.unlock_achievement(PLAIN_ACHIEVEMENT)
+	_check("test token, again", again.ok and again.data.unlocked and not again.data.newly_unlocked)
+	await _mock({"stored": true})
+
+
+## What a proxy or a login page answers.
+func _test_odd_answers(settings: Dictionary) -> void:
+	SideQuest.configure(settings)
+	for body in ["", "null", "[]", "<html>Sign in to the wifi</html>"]:
+		await _mock({"answer_with": [200, body]})
+		_check("odd answer %s" % body, (await SideQuest.get_leaderboards()).error_code == "bad_response")
+		_check("odd unlock %s" % body, (await SideQuest.unlock_achievement(PLAIN_ACHIEVEMENT)).error_code == "bad_response")
+	await _mock({"answer_with": [404, "404 page not found"]})
+	_check("a proxy's 404", (await SideQuest.unlock_achievement(PLAIN_ACHIEVEMENT)).error_code == "http_404")
+	await _mock()
+	_check("is not the platform's", (await SideQuest.unlock_achievement(PLAIN_ACHIEVEMENT)).ok)
+
+
+## A test token comes with fewer variables, but says who it is for.
+func _test_token() -> void:
+	var claims := Marshalls.utf8_to_base64(JSON.stringify({"sub": "p7", "name": "Zoë 🎮", "game": "racer"}))
+	var token := "e30.%s.c2ln" % claims.replace("+", "-").replace("/", "_").rstrip("=")
+	SideQuest.configure({"api_url": "http://localhost", "token": token})
+	_check("player of the token", SideQuest.has_player and SideQuest.player_id == "p7" and SideQuest.player_name == "Zoë 🎮")
+	_check("game of the token", SideQuest.game_id == "racer")
+	SideQuest.configure({"token": token, "username": "Reese", "player_id": "p1"})
+	_check("the station's variables win", SideQuest.player_name == "Reese" and SideQuest.player_id == "p1")
+	SideQuest.configure({"api_url": "http://localhost", "token": "e30.e30.c2ln"})
+	_check("a guest's token", SideQuest.available and not SideQuest.has_player)
+
+
+func _collect(into: Array[SideQuestResult], call: Callable) -> void:
+	into.append(await call.call())
+
+
+func _until(results: Array[SideQuestResult], count: int) -> void:
+	while results.size() < count:
+		await get_tree().process_frame
+
+
+## Resets the mock server, tells it what to do next, and gives the requests it got until now.
+func _mock(state := {}) -> Array:
+	var http := HTTPRequest.new()
+	add_child(http)
+	http.request(SideQuest.api_url + "/mock", [], HTTPClient.METHOD_POST, JSON.stringify(state))
+	var answer: Array = await http.request_completed
+	http.queue_free()
+	return JSON.parse_string(answer[3].get_string_from_utf8())["requests"]
 
 
 func _check(what: String, passed: bool) -> void:
