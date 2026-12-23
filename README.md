@@ -100,15 +100,15 @@ SideQuest.request_failed.connect(func(result: SideQuestResult) -> void:
 
 ## API
 
-### `submit_score(score, metadata = null, leaderboard = "")`
+### `submit_score(score, metadata = null, leaderboard = "", detail = "")`
 
-Submits a score for the signed-in player. Only their best per ranking is kept, so send every score. `metadata` is anything JSON up to 1 KiB that you want back with the score; `leaderboard` defaults to `SideQuest.leaderboard_id`. A time is sent in **milliseconds**.
+Submits a score for the signed-in player. Only their best per ranking is kept, so send every score. `metadata` is anything JSON up to 1 KiB that you want back with the score; `leaderboard` defaults to `SideQuest.leaderboard_id`; `detail` is a short text about the run (the car, the character) that players see in parentheses next to the score, cut to 64 characters. A time is sent in **milliseconds**.
 
 `data`: `stored`, `score`, `improved` (the rankings, of `day`, `month`, `year`, `all`, where this is the player's new best), and `best` and `rank`, their best and its place in each ranking.
 
 ### `get_leaderboard(period = "", limit = 10, offset = 0, leaderboard = "", key = "")`
 
-One page of a leaderboard. `data`: `leaderboard`, `period`, `period_key`, `total`, `entries` and `me`, the player's own entry wherever it ranks (or `null`). An entry has `rank`, `player_id`, `name`, `score`, `achieved_at`, `metadata` and `me`. `key` asks for an earlier day, month or year (`2026-12-16`, `2026-11`, `2025`).
+One page of a leaderboard. `data`: `leaderboard`, `period`, `period_key`, `total`, `entries` and `me`, the player's own entry wherever it ranks (or `null`). An entry has `rank`, `player_id`, `name`, `score`, `detail` (or `null`), `achieved_at`, `metadata` and `me`. `key` asks for an earlier day, month or year (`2026-12-16`, `2026-11`, `2025`).
 
 ```gdscript
 var page := await SideQuest.get_leaderboard("all", 5)

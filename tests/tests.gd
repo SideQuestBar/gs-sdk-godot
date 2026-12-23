@@ -38,7 +38,7 @@ func _ready() -> void:
 	_check("me", me.ok and me.data.game.slug == "racer" and me.data.test_mode == false)
 	_check("whole numbers are ints", me.ok and typeof(me.data.launch_option) == TYPE_INT)
 
-	var score := await SideQuest.submit_score(1200, {"carColour": "red"})
+	var score := await SideQuest.submit_score(1200, {"carColour": "red"}, "", "Skyline")
 	_check("score", score.ok and score.data.stored and score.data.rank.day == 1)
 	_check("improved", score.ok and "day" in score.data.improved and score.data.best.all == 1200)
 
@@ -46,6 +46,7 @@ func _ready() -> void:
 	_check("leaderboard", page.ok and page.data.period_key == "all" and page.data.me.score == 1200)
 	_check("snake_case keys", page.ok and page.data.leaderboard.max_score == 1000000)
 	_check("metadata keys are kept", page.ok and page.data.me.metadata.has("car"))
+	_check("detail", page.ok and page.data.me.detail == "Skyline")
 	_check("entries", page.ok and page.data.entries[0].player_id == "p1" and page.data.entries[0].me)
 
 	var boards := await SideQuest.get_leaderboards()

@@ -136,7 +136,11 @@ func get_leaderboard(
 ## [br][br]
 ## [param metadata] is anything JSON up to 1 KiB, kept with the player's best.
 ## [param leaderboard] defaults to the launch option's ([member leaderboard_id]).
-func submit_score(score: float, metadata: Variant = null, leaderboard := "") -> SideQuestResult:
+## [param detail] is a short text about the run (the car, the character), shown
+## in parentheses next to the score and cut to 64 characters.
+func submit_score(
+	score: float, metadata: Variant = null, leaderboard := "", detail := ""
+) -> SideQuestResult:
 	var id := leaderboard if not leaderboard.is_empty() else leaderboard_id
 	if id.is_empty():
 		return _no_leaderboard()
@@ -147,6 +151,8 @@ func submit_score(score: float, metadata: Variant = null, leaderboard := "") -> 
 		body["score"] = int(score)
 	if metadata != null:
 		body["metadata"] = metadata
+	if not detail.is_empty():
+		body["detail"] = detail
 	return await _request(
 		HTTPClient.METHOD_POST, "/leaderboards/%s/scores" % id.uri_encode(), JSON.stringify(body)
 	)
