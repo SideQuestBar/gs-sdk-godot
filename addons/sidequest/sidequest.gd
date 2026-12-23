@@ -28,7 +28,7 @@ signal request_failed(result: SideQuestResult)
 
 const PERIODS := ["day", "month", "year", "all"]
 
-const _VERSION := "1.0.0"
+const _VERSION := "1.1.0"
 const _MAX_IDLE_REQUESTS := 4
 
 ## Seconds before a request is given up.
